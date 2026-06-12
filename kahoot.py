@@ -77,7 +77,6 @@ async def check_pin(pin, session):
                 json = await response.json()
                 responses.append(Response(response.status, pin, json))
             elif response.status == 429:
-                console.log("[yellow]rate limited")
                 await asyncio.sleep(5)
             elif not response.status == 404:
                 console.log(f"[yellow] unexcepted status code {response.status} for pin {pin}[/yellow]")
