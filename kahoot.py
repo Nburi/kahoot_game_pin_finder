@@ -13,7 +13,7 @@ except ImportError as e:
     print(f"Some libaries are not installed. Please run 'pip install {e.name}' to install the missing library.")
 
 ### CONFIG ###
-VERSION = "0.1.0"
+VERSION = "1.0.0"
 URL = "https://kahoot.it/reserve/session/"
 MINUTES_TO_EXPIRED = 10
 NUM_THREADS = 50
@@ -40,6 +40,9 @@ class Response:
         self.pin = pin
         self.json = json
 
+    def __str__(self):
+        return f"{self.pin} - {self.status_code} - {str(self.json)}"
+
 class Pin:
     def __init__(self, pin, json):
         self.pin = pin
@@ -61,9 +64,13 @@ class Pin:
         else:
             return None
 
-def handle_exception(e: Exception):
+    def __str__(self):
+        return f"{self.pin} - {self.get_str_time()} - {str(self.json)}"
+
+def handle_exception(e: Exception, var = None):
     console.log(f"[bold red]Error:[/bold red] {e}")
     console.print_exception(show_locals=True)
+    console.print(str(var))
     if EXIT_ON_EXCEPTION:
         exit(1)
 
@@ -97,21 +104,29 @@ async def search_pin():
 async def filter_responses():
     while True:
         for response in responses:
-            responses.remove(response)
-            if response.status_code == 200 and response.json:
-                pin = Pin(response.pin, response.json)
-                if pin.get_diff_time() is not None and pin.get_diff_time() <= MINUTES_TO_EXPIRED:
-                    valid_pins.append(pin)
-            await asyncio.sleep(0.1)
+            try:
+                responses.remove(response)
+                if response.status_code == 200 and response.json:
+                    pin = Pin(response.pin, response.json)
+                    if pin.get_diff_time() is not None and pin.get_diff_time() <= MINUTES_TO_EXPIRED:
+                        valid_pins.append(pin)
+                await asyncio.sleep(0.1)
+            except Exception as e:
+                handle_exception(e, response)
         await asyncio.sleep(1)
+
+            
 
 async def render():
     with console.status("", spinner="aesthetic") as status:
-        while True:
-            stats_panel = Panel(f"Checked Pins: {checked_pins}\nValid Pins: {len(valid_pins)}", title="Stats", style="bold cyan")
-            pin_panel = Panel("\n".join([f"{pin.pin} ({pin.get_diff_time()}m)" for pin in valid_pins]), title="Valid Pins", style="bold green")
-            status.update(Columns([stats_panel, pin_panel]))
-            await asyncio.sleep(1)
+            while True:
+                pins = valid_pins
+                pins = sorted(pins, key=lambda pin: pin.get_diff_time() or float('inf'))[:10]
+
+                stats_panel = Panel(f"Checked Pins: {checked_pins}\nValid Pins: {len(valid_pins)}", title="Stats", style="bold cyan")
+                pin_panel = Panel("\n".join([f"{pin.pin} - ({pin.get_diff_time()}m)" for pin in pins]), title="Valid Pins", style="bold green")
+                status.update(Columns([stats_panel, pin_panel]))
+                await asyncio.sleep(1)
 
 
 ### MAIN LOOP ###
